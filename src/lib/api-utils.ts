@@ -3,10 +3,8 @@ import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { dayKeyToUTCStart, dayKeyToUTCEnd, addDaysUTC, startOfTodayUTC, dhakaDateKey } from './format'
 
-/** Round to 2 decimals (money) */
-export function round2(n: number): number {
-  return Math.round((Number(n) + Number.EPSILON) * 100) / 100
-}
+// Round to 2 decimals (money) — canonical implementation lives in ./money.
+export { round2 } from './money'
 
 /** JSON error response */
 export function bad(msg: string, status = 400) {

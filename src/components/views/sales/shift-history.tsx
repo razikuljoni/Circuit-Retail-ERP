@@ -32,13 +32,12 @@ import { EmptyState, ErrorState } from '@/components/shared/page-bits'
 import { useApi } from '@/hooks/use-api'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtTime } from '@/lib/format'
+import { round2 } from '@/lib/money'
 import type { Shift, ShiftCurrent, ShiftSnapshot } from '@/lib/types'
 
 interface ShiftsResponse {
   shifts: Shift[]
 }
-
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 
 /** '+৳50.00 over' / '−৳50.00 short' / '৳0.00 — exact' (matches close dialog). */
 function variancePhrase(v: number): string {
@@ -480,7 +479,7 @@ function SnapshotSummary({
   // back to deriving refunds from the pre-expense formula for them.
   const cashRefunds =
     totals.cashRefunds ??
-    Math.max(0, r2(openingFloat + totals.cashSales - totals.expectedDrawer))
+    Math.max(0, round2(openingFloat + totals.cashSales - totals.expectedDrawer))
 
   return (
     <div className="space-y-3">

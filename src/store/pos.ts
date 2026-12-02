@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import type { CartItem, PaymentMethod, Product } from '@/lib/types'
+import { round2 } from '@/lib/money'
 
 export const MIN_QTY = 0.001
 
@@ -13,10 +14,6 @@ export interface HeldCart {
   customerId: string | null
   orderDiscount: number
   note: string
-}
-
-function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
 export interface CartTotals {
