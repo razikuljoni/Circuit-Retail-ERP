@@ -20,6 +20,7 @@ import { addDaysUTC, dhakaDateKey, fmtDateTime, fmtMoney, fmtQty } from '@/lib/f
 import type { Product, StockMovement } from '@/lib/types'
 import { useApi } from '@/hooks/use-api'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -443,16 +444,14 @@ export default function InventoryView() {
                       <SelectItem value="REFUND">Refund</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Input
-                    type="date"
+                  <DateField
                     value={from}
                     max={to}
                     onChange={(e) => setFrom(e.target.value)}
                     className="w-[150px] h-9"
                     aria-label="From date"
                   />
-                  <Input
-                    type="date"
+                  <DateField
                     value={to}
                     min={from}
                     onChange={(e) => setTo(e.target.value)}

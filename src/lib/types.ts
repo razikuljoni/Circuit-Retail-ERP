@@ -91,6 +91,8 @@ export interface SaleItem {
   total: number
   costPrice: number
   imageUrl?: string | null // product image snapshot at sale time (receipt thumbnails)
+  /** Units of this line already refunded (partial-refund progress). */
+  refundedQty?: number
 }
 
 export interface Sale {
@@ -110,6 +112,10 @@ export interface Sale {
   paymentMethod: PaymentMethod
   status: SaleStatus
   note?: string | null
+  /** Refund audit trail (who/when/why) — set on first refund. */
+  refundedAt?: string | null
+  refundReason?: string | null
+  refundedBy?: string | null
   createdAt: string
   /** Outstanding credit (total − paid, when positive) — added by API responses */
   due?: number
@@ -267,6 +273,8 @@ export interface PurchaseOrder {
   supplier?: Supplier | null
   status: PurchaseOrderStatus
   note?: string | null
+  /** Expected delivery date (ISO). Required when saving a draft/order. */
+  expectedAt?: string | null
   items: PurchaseOrderItem[]
   receivedAt?: string | null
   createdAt: string
@@ -415,6 +423,21 @@ export interface SupplierStatementOrder {
 export interface SupplierStatement {
   supplier: Supplier
   generatedAt: string
+  /** Balance ledger: what we've bought vs paid this supplier (full history). */
+  ledger: {
+    openingBalance: number
+    purchases: number
+    payments: number
+    closingBalance: number
+  }
+  payments: {
+    id: string
+    amount: number
+    paidAt: string
+    note?: string | null
+    poNo?: string | null
+    createdAt: string
+  }[]
   portfolio: {
     count: number
     archivedCount: number
@@ -481,10 +504,14 @@ export interface ShiftCurrent {
     cashSales: number
     cardSales: number
     mobileSales: number
-    /** openingFloat + cashSales − cash refunds — the drawer expectation right now. */
+    /** Cash refunds paid out during the shift window (absent on legacy snapshots). */
+    cashRefunds?: number
+    /** Cash expenses paid out during the shift window (absent on legacy snapshots). */
+    cashExpenses?: number
+    /** openingFloat + cashSales − cash refunds − cash expenses — one drawer formula everywhere. */
     expectedDrawer: number
   }
-  expensesPaid: number // cash expenses recorded during the shift window
+  expensesPaid: number // cash expenses recorded during the shift window (= totals.cashExpenses)
 }
 
 /** POST /api/shifts/[id]/close response — summary + variance for the close report. */

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { FileText, Mail, MapPin, Pencil, Phone, Plus, StickyNote, Trash2, Truck } from 'lucide-react'
+import { FileText, HandCoins, Mail, MapPin, Pencil, Phone, Plus, StickyNote, Trash2, Truck } from 'lucide-react'
 import { api, qs } from '@/lib/api'
 import type { Supplier } from '@/lib/types'
 import { useApi } from '@/hooks/use-api'
@@ -26,6 +26,22 @@ export default function SuppliersView() {
   const [deletePending, setDeletePending] = useState(false)
   const [statementId, setStatementId] = useState<string | null>(null)
   const [statementName, setStatementName] = useState('')
+
+  async function recordPayment(s: Supplier) {
+    const input = window.prompt(`Record a payment to ${s.name}:`, '')
+    if (input === null) return
+    const amount = Number(input.replace(/[^\d.]/g, ''))
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('Enter a valid amount greater than 0')
+      return
+    }
+    try {
+      await api.post(`/api/suppliers/${s.id}/payments`, { amount })
+      toast.success(`Recorded ${amount.toFixed(2)} payment to ${s.name}`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to record payment')
+    }
+  }
 
   function openStatement(s: Supplier) {
     setStatementId(s.id)
@@ -126,6 +142,16 @@ export default function SuppliersView() {
                     onClick={() => openStatement(s)}
                   >
                     <FileText className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10"
+                    aria-label={`Record payment to ${s.name}`}
+                    title="Record a payment"
+                    onClick={() => void recordPayment(s)}
+                  >
+                    <HandCoins className="size-3.5" />
                   </Button>
                   <Button variant="ghost" size="icon" className="size-8" aria-label={`Edit ${s.name}`} onClick={() => openEdit(s)}>
                     <Pencil className="size-3.5" />

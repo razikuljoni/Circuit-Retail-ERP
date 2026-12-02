@@ -349,9 +349,12 @@ function ShiftSummary({
   openingFloat: number
   meta?: React.ReactNode
 }) {
-  // Cash refunds are already netted inside expectedDrawer — derive them so the
-  // drawer block visibly adds up (opening + cash sales − cash refunds).
-  const cashRefunds = Math.max(0, r2(openingFloat + totals.cashSales - totals.expectedDrawer))
+  // New snapshots carry cashRefunds directly. Older persisted snapshots predate
+  // that field and netted expenses out of expectedDrawer differently, so fall
+  // back to deriving refunds from the pre-expense formula for them.
+  const cashRefunds =
+    totals.cashRefunds ??
+    Math.max(0, r2(openingFloat + totals.cashSales - totals.expectedDrawer))
 
   return (
     <div className="space-y-3">

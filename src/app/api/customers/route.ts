@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
+import { normalizePhone } from '@/lib/format'
 import { bad, zodMsg, round2 } from '@/lib/api-utils'
 
 export const dynamic = 'force-dynamic'
@@ -78,6 +79,7 @@ const postSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const data = postSchema.parse(await req.json())
+    if (data.phone !== undefined) data.phone = normalizePhone(data.phone)
     const customer = await db.customer.create({
       data: { ...data, creditLimit: data.creditLimit ?? null },
     })

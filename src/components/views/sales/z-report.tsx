@@ -14,6 +14,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/shared/page-bits'
 import { useApi } from '@/hooks/use-api'
 import { currencySymbol, dhakaDateKey, fmtMoney } from '@/lib/format'
@@ -84,8 +84,7 @@ function ZReportForm({ onOpenChange }: { onOpenChange: (open: boolean) => void }
       </DialogHeader>
 
       <div className="flex items-center gap-2">
-        <Input
-          type="date"
+        <DateField
           value={date}
           onChange={(e) => setDate(e.target.value)}
           aria-label="Z-report date"

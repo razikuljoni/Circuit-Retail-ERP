@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -384,7 +385,8 @@ function PoBuilderDialog({
   suppliers: Supplier[]
   onCreated: () => void
 }) {
-  const [supplierId, setSupplierId] = useState<string>('all')
+  const [supplierId, setSupplierId] = useState<string>('')
+  const [expectedAt, setExpectedAt] = useState<string>('')
   const [lines, setLines] = useState<DraftLine[]>([])
   const [note, setNote] = useState('')
   const [savePending, setSavePending] = useState(false)
@@ -395,7 +397,7 @@ function PoBuilderDialog({
   )
 
   const supplierProducts = useMemo(() => {
-    if (supplierId === 'all') return products
+    if (!supplierId) return products
     return products.filter((p) => p.supplierId === supplierId)
   }, [products, supplierId])
 
@@ -411,33 +413,47 @@ function PoBuilderDialog({
   }
 
   function fillFromLowStock() {
-    const pool = supplierId === 'all' ? lowStock : lowStock.filter((p) => p.supplierId === supplierId)
+    const pool = supplierId ? lowStock.filter((p) => p.supplierId === supplierId) : lowStock
     if (pool.length === 0) {
-      toast.info(supplierId === 'all' ? 'No low-stock products' : 'No low-stock products for this supplier')
+      toast.info(supplierId ? 'No low-stock products for this supplier' : 'No low-stock products')
       return
     }
+    const qtyOf = (p: Product) => Math.max(Math.ceil(p.reorderLevel * 2 - p.stock), 10)
     setLines(() =>
       pool.map((p) => ({
         productId: p.id,
-        qty: Math.max(Math.ceil(p.reorderLevel * 2 - p.stock), 10),
+        qty: qtyOf(p),
         unitCost: p.costPrice,
       }))
     )
-    toast.success(`${pool.length} low-stock item${pool.length === 1 ? '' : 's'} added with suggested quantities`)
+    const est = pool.reduce((sum, p) => sum + qtyOf(p) * p.costPrice, 0)
+    toast.success(`${pool.length} low-stock item${pool.length === 1 ? '' : 's'} added`, {
+      description: `Suggested qty = max(2× reorder level − stock, 10) per product · Estimated total ${fmtMoney(est)}`,
+    })
   }
 
   function reset() {
     setLines([])
     setNote('')
-    setSupplierId('all')
+    setSupplierId('')
+    setExpectedAt('')
   }
 
   async function save(status: 'DRAFT' | 'ORDERED') {
     if (lines.length === 0) return
+    if (!supplierId) {
+      toast.error('Select a supplier before saving')
+      return
+    }
+    if (!expectedAt) {
+      toast.error('Set an expected delivery date before saving')
+      return
+    }
     setSavePending(true)
     try {
       const po = await api.post<PurchaseOrder>('/api/purchase-orders', {
-        supplierId: supplierId === 'all' ? null : supplierId,
+        supplierId,
+        expectedAt,
         note: note.trim() || null,
         status,
         items: lines.map((l) => ({ productId: l.productId, qty: l.qty, unitCost: l.unitCost })),
@@ -465,17 +481,16 @@ function PoBuilderDialog({
                 <TruckIcon className="size-4 text-primary" aria-hidden /> New purchase order
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Pick a supplier (optional), then add products — "Fill from low stock" drafts everything at once.
+                Pick a supplier and an expected date, then add products — "Fill from low stock" drafts suggested quantities at once.
               </DialogDescription>
             </DialogHeader>
 
             <div className="flex flex-wrap items-center gap-2">
               <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger className="h-9 w-full sm:w-56 text-xs" aria-label="Supplier">
-                  <SelectValue placeholder="Any supplier" />
+                <SelectTrigger className="h-9 w-full sm:w-52 text-xs" aria-label="Supplier (required)">
+                  <SelectValue placeholder="Select supplier*" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Any supplier</SelectItem>
                   {suppliers.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
@@ -483,6 +498,13 @@ function PoBuilderDialog({
                   ))}
                 </SelectContent>
               </Select>
+              <DateField
+                className="h-9 w-full sm:w-[150px] text-xs dark:[color-scheme:dark]"
+                aria-label="Expected delivery date (required)"
+                title="Expected delivery date (required)"
+                value={expectedAt}
+                onChange={(e) => setExpectedAt(e.target.value)}
+              />
               <Button variant="outline" size="sm" className="h-9" onClick={fillFromLowStock}>
                 <Wand2 className="size-3.5 text-violet-600 dark:text-violet-400" /> Fill from low stock
               </Button>
@@ -601,12 +623,12 @@ function PoBuilderDialog({
               <Button
                 variant="outline"
                 className="h-10"
-                disabled={lines.length === 0 || savePending}
+                disabled={lines.length === 0 || savePending || !supplierId || !expectedAt}
                 onClick={() => void save('DRAFT')}
               >
                 <ClipboardList className="size-4" /> Save draft
               </Button>
-              <Button className="h-10" disabled={lines.length === 0 || savePending} onClick={() => void save('ORDERED')}>
+              <Button className="h-10" disabled={lines.length === 0 || savePending || !supplierId || !expectedAt} onClick={() => void save('ORDERED')}>
                 {savePending ? <Spinner className="mr-1.5" /> : <CheckCircle2 className="size-4" />} Place order
               </Button>
             </DialogFooter>

@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
+import { normalizePhone } from '@/lib/format'
 import { bad, zodMsg } from '@/lib/api-utils'
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params
   try {
     const data = putSchema.parse(await req.json())
+    if (data.phone !== undefined) data.phone = normalizePhone(data.phone)
     const existing = await db.supplier.findUnique({ where: { id } })
     if (!existing) return bad('Supplier not found', 404)
 

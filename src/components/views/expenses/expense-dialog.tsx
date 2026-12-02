@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { dhakaDateKey, dayKeyToUTCStart, startOfDayUTC, toDateInputValue } from '@/lib/format'
 import type { Expense, ExpenseCategory, PaymentMethod } from '@/lib/types'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -135,7 +136,7 @@ export function ExpenseDialog({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="e-title">Title *</Label>
-            <Input
+            <DateField
               id="e-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -160,7 +161,7 @@ export function ExpenseDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="e-date">Date</Label>
-              <Input id="e-date" type="date" value={dateKey} onChange={(e) => setDateKey(e.target.value)} />
+              <Input id="e-date" value={dateKey} onChange={(e) => setDateKey(e.target.value)} />
             </div>
           </div>
 

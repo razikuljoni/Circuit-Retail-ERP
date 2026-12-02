@@ -32,6 +32,15 @@ function Stat({ label, value, tone, accent }: { label: string; value: string; to
   )
 }
 
+function LedgerCell({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-md bg-background/70 px-2.5 py-2">
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className={`text-sm font-semibold tabular-nums ${tone ?? 'text-foreground'}`}>{value}</p>
+    </div>
+  )
+}
+
 export function SupplierStatementDialog({
   supplierId,
   supplierName,
@@ -138,6 +147,41 @@ export function SupplierStatementDialog({
                 <span className="ml-auto text-muted-foreground">
                   last order {s.poStats.lastOrderAt ? fmtDate(s.poStats.lastOrderAt) : '—'}
                 </span>
+              </div>
+
+              {/* Balance ledger: opening → purchases → payments → closing */}
+              <div className="rounded-lg border bg-muted/40 p-3">
+                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Balance ledger
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <LedgerCell label="Opening" value={fmtMoney(s.ledger.openingBalance)} />
+                  <LedgerCell label="Purchases" value={fmtMoney(s.ledger.purchases)} />
+                  <LedgerCell label="Payments" value={`−${fmtMoney(s.ledger.payments)}`} tone="text-emerald-600 dark:text-emerald-400" />
+                  <LedgerCell
+                    label="Balance owed"
+                    value={fmtMoney(s.ledger.closingBalance)}
+                    tone={
+                      s.ledger.closingBalance > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }
+                  />
+                </div>
+                {s.payments.length > 0 && (
+                  <ul className="mt-2 space-y-1 border-t pt-2">
+                    {s.payments.slice(0, 5).map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">
+                          {fmtDate(p.paidAt)}
+                          {p.poNo ? ` · ${p.poNo}` : ''}
+                          {p.note ? ` · ${p.note}` : ''}
+                        </span>
+                        <span className="font-medium tabular-nums">−{fmtMoney(p.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* PO history */}

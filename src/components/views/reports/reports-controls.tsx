@@ -2,8 +2,8 @@
 
 // ── Reports: controls card (tab switcher + date range + quick ranges) ────────
 import { Card, CardContent } from '@/components/ui/card'
+import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { QUICK_RANGES, matchQuickRange, type ReportType } from './reports-utils'
 
@@ -36,8 +36,7 @@ export function ControlsCard({ tab, onTabChange, from, to, onRangeChange }: Cont
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             From
-            <Input
-              type="date"
+            <DateField
               value={from}
               max={to || undefined}
               onChange={(e) => onRangeChange({ from: e.target.value, to })}
@@ -47,8 +46,7 @@ export function ControlsCard({ tab, onTabChange, from, to, onRangeChange }: Cont
           </label>
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             To
-            <Input
-              type="date"
+            <DateField
               value={to}
               min={from || undefined}
               onChange={(e) => onRangeChange({ from, to: e.target.value })}

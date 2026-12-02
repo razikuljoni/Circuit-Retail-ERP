@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarClock, LayoutDashboard, Pause, Play, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { PageHeader, ErrorState } from '@/components/shared/page-bits'
 import { useApi } from '@/hooks/use-api'
 import { useUiStore } from '@/store/ui'
@@ -122,8 +122,7 @@ export default function DashboardView() {
               role="group"
               aria-label="Dashboard date selection"
             >
-              <Input
-                type="date"
+              <DateField
                 className="h-7 w-[138px] border-0 bg-transparent shadow-none focus-visible:ring-1 dark:[color-scheme:dark]"
                 aria-label="View dashboard for date"
                 title="Pick a past day to review — future dates are disabled"

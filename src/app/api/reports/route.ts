@@ -305,7 +305,7 @@ async function dailyReport(start: Date, end: Date) {
       gross: round2(day.gross),
       discounts: round2(day.discounts),
       refunds: round2(day.refunds),
-      net: round2(day.gross),
+      net: round2(day.gross - day.refunds - day.discounts),
       cogs: round2(day.cogs),
       profit: round2(day.profit),
       expenses: round2(expensesAmt),

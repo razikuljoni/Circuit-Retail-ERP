@@ -15,12 +15,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { RefundDialog } from '@/components/views/sales/refund-dialog'
 import { Spinner } from '@/components/shared/page-bits'
 import { api } from '@/lib/api'
 import { fmtDateTime, fmtMoney, fmtQty } from '@/lib/format'
 import type { Sale } from '@/lib/types'
-import { useMutation } from '@/hooks/use-api'
 
 interface SettledSale extends Sale {
   settledNow?: number
@@ -61,13 +60,8 @@ export function SaleDetailDialog({
   onPrint: (sale: Sale) => void
   onRefunded: (sale: Sale) => void
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [refundOpen, setRefundOpen] = useState(false)
   const [settling, setSettling] = useState(false)
-
-  const refund = useMutation(async () => {
-    if (!sale) throw new Error('No sale selected')
-    return api.post<Sale>(`/api/sales/${sale.id}/refund`)
-  })
 
   const settleDue = async () => {
     if (!sale) return
@@ -84,20 +78,6 @@ export function SaleDetailDialog({
       toast.error(e instanceof Error ? e.message : 'Failed to settle invoice')
     } finally {
       setSettling(false)
-    }
-  }
-
-  const handleRefund = async () => {
-    try {
-      const updated = await refund.run()
-      if (!updated) return
-      toast.success(`Sale ${updated.invoiceNo} refunded`, {
-        description: 'Stock has been restored.',
-      })
-      setConfirmOpen(false)
-      onRefunded(updated)
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Refund failed')
     }
   }
 
@@ -248,10 +228,9 @@ export function SaleDetailDialog({
                   <Button
                     variant="destructive"
                     className="h-11 sm:flex-1"
-                    disabled={refund.pending}
-                    onClick={() => setConfirmOpen(true)}
+                    onClick={() => setRefundOpen(true)}
                   >
-                    {refund.pending ? <Spinner className="mr-1.5" /> : <Undo2 className="size-4" />} Refund sale
+                    <Undo2 className="size-4" /> Refund…
                   </Button>
                 ) : (
                   <Button variant="outline" className="h-11 sm:flex-1" disabled>
@@ -264,18 +243,11 @@ export function SaleDetailDialog({
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title="Refund this sale?"
-        message={
-          sale
-            ? `Refund invoice ${sale.invoiceNo} for ${fmtMoney(sale.total)}? All items will be returned to stock and the sale marked as REFUNDED. This cannot be undone.`
-            : ''
-        }
-        confirmLabel="Refund sale"
-        pending={refund.pending}
-        onConfirm={handleRefund}
+      <RefundDialog
+        sale={sale}
+        open={refundOpen}
+        onOpenChange={setRefundOpen}
+        onRefunded={onRefunded}
       />
     </>
   )

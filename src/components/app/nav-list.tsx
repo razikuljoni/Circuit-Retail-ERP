@@ -65,13 +65,24 @@ interface NavListProps {
   onNavigate?: () => void
 }
 
+// Cashier role: POS + Sales only (matches the server-side API restriction).
+const CASHIER_VIEWS = new Set<ViewKey>(['pos', 'sales'])
+
 export function NavList({ className, onNavigate }: NavListProps) {
   const view = useUiStore((s) => s.view)
   const setView = useUiStore((s) => s.setView)
+  const role = useUiStore((s) => s.role)
+
+  const sections =
+    role === 'cashier'
+      ? NAV_SECTIONS.map((sec) => ({ ...sec, items: sec.items.filter((i) => CASHIER_VIEWS.has(i.key)) })).filter(
+          (sec) => sec.items.length > 0
+        )
+      : NAV_SECTIONS
 
   return (
     <nav aria-label="Primary navigation" className={cn('min-h-0', className)}>
-      {NAV_SECTIONS.map((section) => (
+      {sections.map((section) => (
         <div key={section.label} role="presentation">
           <p className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {section.label}

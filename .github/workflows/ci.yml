@@ -64,6 +64,11 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      # Unit tests — money math (checkout totals, discounts/tax, refunds,
+      # credit, invoice numbers, round2). Fails the build on a broken total.
+      - name: Unit tests
+        run: pnpm test
+
       # Throwaway SQLite database — /tmp/ci.db is ephemeral, never committed.
       # Proves `prisma db push` succeeds from a clean slate (schema is valid,
       # pushable, and in sync with the checked-in schema.prisma). No data is

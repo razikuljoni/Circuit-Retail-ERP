@@ -3,7 +3,7 @@
 //   transactions = count of COMPLETED sales
 //   grossSales   = Σ total (COMPLETED)      refunds = Σ total (REFUNDED)
 //   cash/card/mobileSales = Σ total per method (COMPLETED only)
-//   expectedDrawer = openingFloat + cashSales − cash refunds (CASH refunds)
+//   expectedDrawer = openingFloat + cashSales − cash refunds − cash expenses
 //   expensesPaid   = Σ Expense.amount (CASH method) inside the window
 import { db } from '@/lib/db'
 import { round2 } from '@/lib/api-utils'
@@ -18,6 +18,8 @@ export function zeroShiftTotals(): ShiftCurrent['totals'] {
     cashSales: 0,
     cardSales: 0,
     mobileSales: 0,
+    cashRefunds: 0,
+    cashExpenses: 0,
     expectedDrawer: 0,
   }
 }
@@ -64,6 +66,8 @@ export async function shiftTotals(from: Date, to: Date, openingFloat: number) {
   const cashSales = round2(cashAgg._sum.total ?? 0)
   const cashRefunds = round2(cashRefundAgg._sum.total ?? 0)
 
+  const cashExpenses = round2(cashExpenseAgg._sum.amount ?? 0)
+
   return {
     totals: {
       transactions: completedAgg._count,
@@ -73,8 +77,11 @@ export async function shiftTotals(from: Date, to: Date, openingFloat: number) {
       cashSales,
       cardSales: round2(cardAgg._sum.total ?? 0),
       mobileSales: round2(mobileAgg._sum.total ?? 0),
-      expectedDrawer: round2(openingFloat + cashSales - cashRefunds),
+      cashRefunds,
+      cashExpenses,
+      // ONE drawer formula everywhere: float + cash sales − cash refunds − cash expenses.
+      expectedDrawer: round2(openingFloat + cashSales - cashRefunds - cashExpenses),
     } satisfies ShiftCurrent['totals'],
-    expensesPaid: round2(cashExpenseAgg._sum.amount ?? 0),
+    expensesPaid: cashExpenses,
   }
 }

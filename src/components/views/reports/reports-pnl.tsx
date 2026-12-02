@@ -92,7 +92,7 @@ export function PnlTab({ data, from, to }: { data: PnlReport; from: string; to: 
           value={fmtMoneyInt(data.expensesTotal)}
           icon={Wallet}
           iconClassName="bg-amber-500/10"
-          hint={`${data.expensesByCategory.length} categories`}
+          hint={`${data.expensesByCategory.length} categor${data.expensesByCategory.length === 1 ? 'y' : 'ies'}`}
         />
         <StatCard
           title="Net Profit"

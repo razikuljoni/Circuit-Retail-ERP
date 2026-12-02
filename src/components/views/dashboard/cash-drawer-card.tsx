@@ -63,7 +63,7 @@ export function CashDrawerCard({ data, loading }: { data: DashboardData | null; 
                 {fmtMoney(expected)}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground/80">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               Card · Mobile · Bank sales settle outside the till. Count an opening float before your first cash sale.
             </p>
           </>

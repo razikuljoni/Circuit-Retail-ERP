@@ -78,6 +78,9 @@ export async function GET() {
         stock: p.stock,
         reorderLevel: p.reorderLevel,
         price: round2(p.price),
+        // Suggested order qty (same rule as the PO "fill from low stock").
+        suggestedOrderQty: Math.max(Math.ceil(p.reorderLevel * 2 - p.stock), 10),
+        reason: `At/below reorder level (${p.stock}/${p.reorderLevel})`,
       })),
       outOfStock,
       openShift: openShift

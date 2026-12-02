@@ -4,8 +4,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
-import { bad, zodMsg, round2, isDayKey, numParam, nextDocNumber } from '@/lib/api-utils'
+import { bad, zodMsg, round2, isDayKey, numParam, nextDocNumber, isUniqueError } from '@/lib/api-utils'
 import { dayKeyToUTCStart, dayKeyToUTCEnd, dhakaDateKey } from '@/lib/format'
+import { computeSaleTotals, computeChange } from '@/lib/money'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,10 +39,22 @@ export async function GET(req: NextRequest) {
     const method = sp.get('method')
     const status = sp.get('status')
     const search = sp.get('search')?.trim() ?? ''
+    const shiftId = sp.get('shiftId')?.trim() ?? ''
     const limit = Math.min(500, Math.max(1, Math.floor(numParam(sp.get('limit'), 50))))
     const offset = Math.max(0, Math.floor(numParam(sp.get('offset'), 0)))
 
     const where: Prisma.SaleWhereInput = {}
+
+    // Shift filter: a sale belongs to a shift by its creation window
+    // [openedAt, closedAt) — sales carry no shiftId FK.
+    if (shiftId) {
+      const shift = await db.shift.findUnique({
+        where: { id: shiftId },
+        select: { openedAt: true, closedAt: true },
+      })
+      if (!shift) return bad('Shift not found', 404)
+      where.createdAt = { gte: shift.openedAt, lt: shift.closedAt ?? new Date() }
+    }
     if (isDayKey(from) || isDayKey(to)) {
       const createdAt: Prisma.DateTimeFilter = {}
       if (isDayKey(from)) createdAt.gte = dayKeyToUTCStart(from)
@@ -103,178 +116,192 @@ export async function POST(req: NextRequest) {
   try {
     const body = postSchema.parse(await req.json())
 
-    // Merge duplicate product lines so stock validation is cumulative
-    const merged = new Map<string, { qty: number; lines: typeof body.items }>()
+    // Merge duplicate product lines so stock math is cumulative per product.
+    const qtyByProduct = new Map<string, number>()
     for (const item of body.items) {
-      const entry = merged.get(item.productId) ?? { qty: 0, lines: [] }
-      entry.qty += item.qty
-      entry.lines.push(item)
-      merged.set(item.productId, entry)
+      qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.qty)
     }
+    const productIds = [...qtyByProduct.keys()]
 
-    const productIds = [...merged.keys()]
+    // Fast-fail validation outside the transaction.
     const products = await db.product.findMany({ where: { id: { in: productIds } } })
     const productMap = new Map(products.map((p) => [p.id, p]))
-
     for (const pid of productIds) {
       const product = productMap.get(pid)
       if (!product) return bad('Product not found for one of the cart items')
       if (!product.isActive) return bad(`Product "${product.name}" is inactive`)
-      const needed = merged.get(pid)!.qty
-      if (product.stock < needed) {
-        return bad(`Insufficient stock for ${product.name} (available ${product.stock})`)
-      }
     }
 
-    // Pre-compute rough total to enforce the credit rule (partial payment needs a customer)
-    if (body.paid !== undefined) {
-      let roughSubtotal = 0
-      for (const item of body.items) roughSubtotal += item.unitPrice * item.qty - (item.discount ?? 0)
-      const roughTotal = Math.max(0, round2(roughSubtotal - (body.orderDiscount ?? 0)))
-      if (round2(body.paid) < roughTotal - 0.001 && !body.customerId) {
-        return bad('Credit sales (partial payment) require a customer — select one at the top of the cart')
+    // Re-price every line from the DB. The client never dictates price — any
+    // unitPrice in the body is ignored. Reject discounts that exceed the line
+    // total so line totals and tax can never go negative.
+    let roughSubtotal = 0
+    for (const item of body.items) {
+      const product = productMap.get(item.productId)!
+      const lineGross = product.price * item.qty
+      if ((item.discount ?? 0) > lineGross + 0.001) {
+        return bad(`Discount for ${product.name} exceeds its line total`)
       }
+      roughSubtotal += lineGross - (item.discount ?? 0)
+    }
+    if ((body.orderDiscount ?? 0) > roughSubtotal + 0.001) {
+      return bad('Order discount exceeds the order subtotal')
+    }
+    const roughTotal = Math.max(0, round2(roughSubtotal - (body.orderDiscount ?? 0)))
+    if (body.paid !== undefined && round2(body.paid) < roughTotal - 0.001 && !body.customerId) {
+      return bad('Credit sales (partial payment) require a customer — select one at the top of the cart')
     }
 
-    const sale = await db.$transaction(async (tx) => {
-      // ── Compute totals ──
-      let subtotal = 0
-      let lineDiscountSum = 0
-      let taxSum = 0
-      let costTotal = 0
-      const itemRows: {
-        productId: string
-        name: string
-        sku: string
-        qty: number
-        unitPrice: number
-        discount: number
-        taxRate: number
-        tax: number
-        total: number
-        costPrice: number
-        imageUrl: string | null
-      }[] = []
+    // The invoice number is allocated inside the transaction and can collide
+    // under concurrency (unique constraint). Retry the WHOLE transaction on a
+    // unique-constraint error — a failed create aborts the tx, so retrying just
+    // the create is unsafe.
+    let sale: { id: string } | null = null
+    let lastErr: unknown = null
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        sale = await db.$transaction(async (tx) => {
+          // Re-read products fresh so prices/stock are current at commit time.
+          const freshProducts = await tx.product.findMany({ where: { id: { in: productIds } } })
+          const freshMap = new Map(freshProducts.map((p) => [p.id, p]))
 
-      for (const item of body.items) {
-        const product = productMap.get(item.productId)!
-        const lineTotal = item.unitPrice * item.qty - item.discount
-        const lineTax = (lineTotal * (product.taxRate ?? 0)) / 100
-        subtotal += item.unitPrice * item.qty
-        lineDiscountSum += item.discount
-        taxSum += lineTax
-        costTotal += product.costPrice * item.qty
-        itemRows.push({
-          productId: product.id,
-          name: product.name,
-          sku: product.sku,
-          qty: item.qty,
-          unitPrice: item.unitPrice,
-          discount: item.discount,
-          taxRate: product.taxRate ?? 0,
-          tax: round2(lineTax),
-          total: round2(lineTotal + lineTax),
-          costPrice: product.costPrice,
-          // Snapshot the product photo at sale time (receipt/detail thumbnails);
-          // stays null for products without an image and for legacy sale rows.
-          imageUrl: product.imageUrl,
-        })
-      }
-
-      const discount = lineDiscountSum + (body.orderDiscount ?? 0)
-      const total = Math.max(0, round2(subtotal - discount + taxSum))
-      const paid = body.paid ?? total
-      const change = Math.max(0, round2(paid - total))
-      const profit = round2(total - taxSum - costTotal)
-
-      // Exact credit rule: a partially-paid sale must belong to a customer
-      if (round2(paid) < total - 0.001 && !body.customerId) {
-        throw new Error('Credit sales (partial payment) require a customer — select one at the top of the cart')
-      }
-
-      // Credit-limit enforcement: new due + existing outstanding must fit the ceiling
-      const newDue = Math.max(0, round2(total - paid))
-      if (newDue > 0 && body.customerId) {
-        const customer = await tx.customer.findUnique({
-          where: { id: body.customerId },
-          select: { name: true, creditLimit: true },
-        })
-        if (!customer) throw new Error('Selected customer no longer exists — refresh and try again')
-        if (customer.creditLimit !== null && customer.creditLimit !== undefined) {
-          const outstandingRows = await tx.sale.findMany({
-            where: { customerId: body.customerId, status: 'COMPLETED' },
-            select: { total: true, paid: true },
+          // Server-priced lines → pure, unit-tested totals math (money.ts).
+          const pricedLines = body.items.map((item) => {
+            const product = freshMap.get(item.productId)!
+            return {
+              qty: item.qty,
+              unitPrice: product.price, // server-authoritative
+              discount: item.discount ?? 0,
+              taxRate: product.taxRate ?? 0,
+              costPrice: product.costPrice,
+            }
           })
-          const outstanding = round2(
-            outstandingRows.reduce((sum, s) => sum + Math.max(0, s.total - s.paid), 0)
-          )
-          const limit = round2(customer.creditLimit)
-          if (round2(outstanding + newDue) > limit + 0.001) {
-            const remaining = Math.max(0, round2(limit - outstanding))
-            throw new Error(
-              `Credit limit exceeded for ${customer.name} — limit ${limit.toFixed(2)}, ` +
-                `already due ${outstanding.toFixed(2)}, only ${remaining.toFixed(2)} available. ` +
-                `Collect the balance or raise the limit in Customers.`
-            )
+          const totals = computeSaleTotals(pricedLines, body.orderDiscount ?? 0)
+
+          const itemRows = body.items.map((item, i) => {
+            const product = freshMap.get(item.productId)!
+            const line = totals.lines[i]
+            return {
+              productId: product.id,
+              name: product.name,
+              sku: product.sku,
+              qty: item.qty,
+              unitPrice: product.price,
+              discount: line.discount,
+              taxRate: product.taxRate ?? 0,
+              tax: line.tax,
+              total: line.total,
+              costPrice: product.costPrice,
+              imageUrl: product.imageUrl,
+            }
+          })
+
+          const { subtotal, discount, tax: taxSum, costTotal, total, profit } = totals
+          const paid = body.paid ?? total
+          const change = computeChange(paid, total)
+
+          if (round2(paid) < total - 0.001 && !body.customerId) {
+            throw new Error('Credit sales (partial payment) require a customer — select one at the top of the cart')
           }
+
+          const newDue = Math.max(0, round2(total - paid))
+          if (newDue > 0 && body.customerId) {
+            const customer = await tx.customer.findUnique({
+              where: { id: body.customerId },
+              select: { name: true, creditLimit: true },
+            })
+            if (!customer) throw new Error('Selected customer no longer exists — refresh and try again')
+            if (customer.creditLimit !== null && customer.creditLimit !== undefined) {
+              const outstandingRows = await tx.sale.findMany({
+                where: { customerId: body.customerId, status: 'COMPLETED' },
+                select: { total: true, paid: true },
+              })
+              const outstanding = round2(
+                outstandingRows.reduce((sum, s) => sum + Math.max(0, s.total - s.paid), 0)
+              )
+              const limit = round2(customer.creditLimit)
+              if (round2(outstanding + newDue) > limit + 0.001) {
+                const remaining = Math.max(0, round2(limit - outstanding))
+                throw new Error(
+                  `Credit limit exceeded for ${customer.name} — limit ${limit.toFixed(2)}, ` +
+                    `already due ${outstanding.toFixed(2)}, only ${remaining.toFixed(2)} available. ` +
+                    `Collect the balance or raise the limit in Customers.`
+                )
+              }
+            }
+          }
+
+          // Invoice number: INV-YYYYMMDD-#### (max+1 per Dhaka day).
+          const now = new Date()
+          const prefix = `INV-${dhakaDateKey(now).replace(/-/g, '')}-`
+          const existingInvoices = await tx.sale.findMany({
+            where: { invoiceNo: { startsWith: prefix } },
+            select: { invoiceNo: true },
+          })
+          const invoiceNo = nextDocNumber(prefix, existingInvoices.map((r) => r.invoiceNo))
+
+          const created = await tx.sale.create({
+            data: {
+              invoiceNo,
+              customerId: body.customerId || null,
+              subtotal: round2(subtotal),
+              discount: round2(discount),
+              tax: round2(taxSum),
+              total,
+              paid: round2(paid),
+              change,
+              costTotal: round2(costTotal),
+              profit,
+              paymentMethod: body.paymentMethod,
+              status: 'COMPLETED',
+              note: body.note ?? null,
+              items: { create: itemRows },
+            },
+          })
+
+          // Stock: conditional decrement (race-safe) + one ledger row per product.
+          const stockNeeded = new Map<string, number>()
+          for (const row of itemRows) {
+            stockNeeded.set(row.productId, (stockNeeded.get(row.productId) ?? 0) + row.qty)
+          }
+          for (const [pid, need] of stockNeeded) {
+            const product = freshMap.get(pid)!
+            const before = product.stock
+            const updated = await tx.product.updateMany({
+              where: { id: pid, stock: { gte: need } },
+              data: { stock: { decrement: need } },
+            })
+            if (updated.count === 0) {
+              throw new Error(`INSUFFICIENT_STOCK:${product.name}:${before}`)
+            }
+            const after = before - need
+            await tx.stockMovement.create({
+              data: {
+                productId: pid,
+                type: 'SALE',
+                qty: -need,
+                before,
+                after,
+                reference: invoiceNo,
+              },
+            })
+          }
+
+          return { id: created.id }
+        }, { timeout: 15000 })
+        break
+      } catch (e) {
+        if (isUniqueError(e)) {
+          lastErr = e
+          continue
         }
+        throw e
       }
-
-      // ── Invoice number: INV-YYYYMMDD-#### (gap-safe max+1 per Dhaka day) ──
-      const now = new Date()
-      const prefix = `INV-${dhakaDateKey(now).replace(/-/g, '')}-`
-      const existingInvoices = await tx.sale.findMany({
-        where: { invoiceNo: { startsWith: prefix } },
-        select: { invoiceNo: true },
-      })
-      const invoiceNo = nextDocNumber(prefix, existingInvoices.map((r) => r.invoiceNo))
-
-      const created = await tx.sale.create({
-        data: {
-          invoiceNo,
-          customerId: body.customerId || null,
-          subtotal: round2(subtotal),
-          discount: round2(discount),
-          tax: round2(taxSum),
-          total,
-          paid: round2(paid),
-          change,
-          costTotal: round2(costTotal),
-          profit,
-          paymentMethod: body.paymentMethod,
-          status: 'COMPLETED',
-          note: body.note ?? null,
-          items: { create: itemRows },
-        },
-      })
-
-      // ── Stock: decrement + ledger rows (handles duplicate product lines) ──
-      const stockTracker = new Map<string, number>()
-      for (const row of itemRows) {
-        const before = stockTracker.has(row.productId)
-          ? stockTracker.get(row.productId)!
-          : productMap.get(row.productId)!.stock
-        const after = before - row.qty
-        stockTracker.set(row.productId, after)
-
-        await tx.product.update({
-          where: { id: row.productId },
-          data: { stock: after },
-        })
-        await tx.stockMovement.create({
-          data: {
-            productId: row.productId,
-            type: 'SALE',
-            qty: -row.qty,
-            before,
-            after,
-            reference: invoiceNo,
-          },
-        })
-      }
-
-      return created
-    }, { timeout: 15000 })
+    }
+    if (!sale) {
+      console.error('POST /api/sales: invoice allocation failed after retries:', lastErr)
+      return bad('Could not allocate an invoice number — please retry')
+    }
 
     const full = await db.sale.findUnique({
       where: { id: sale.id },
@@ -283,8 +310,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(full ? { ...full, due: dueOf(full) } : full, { status: 201 })
   } catch (e) {
     if (e instanceof z.ZodError) return bad(zodMsg(e))
-    if (e instanceof Error && (e.message.startsWith('Credit sales') || e.message.startsWith('Credit limit exceeded') || e.message.startsWith('Selected customer'))) {
+    if (
+      e instanceof Error &&
+      (e.message.startsWith('Credit sales') ||
+        e.message.startsWith('Credit limit exceeded') ||
+        e.message.startsWith('Selected customer'))
+    ) {
       return bad(e.message)
+    }
+    if (e instanceof Error && e.message.startsWith('INSUFFICIENT_STOCK:')) {
+      const [, name, before] = e.message.split(':')
+      return bad(`Insufficient stock for ${name} (available ${before})`)
     }
     console.error('POST /api/sales error:', e)
     return bad('Failed to create sale', 500)

@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react'
 import { Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import {
   Dialog,
   DialogContent,
@@ -116,8 +117,7 @@ function XReportForm({ onOpenChange }: { onOpenChange: (open: boolean) => void }
             </button>
           ))}
         </div>
-        <Input
-          type="date"
+        <DateField
           value={date}
           onChange={(e) => {
             setDate(e.target.value)

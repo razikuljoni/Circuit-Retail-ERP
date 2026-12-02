@@ -4,6 +4,8 @@
 
 🌐 **Live Demo**: [https://circuit-retail-erp.vercel.app](https://circuit-retail-erp.vercel.app)
 
+> ⚠️ **The Vercel link is a demo, not production.** It runs sample data that resets periodically and rejects all writes without an admin token. For a real deployment use the Docker path below with your own database.
+
 ![CI](https://github.com/razikuljoni/Circuit-Retail-ERP/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![pnpm](https://img.shields.io/badge/pnpm-%E2%89%A59.0-orange)

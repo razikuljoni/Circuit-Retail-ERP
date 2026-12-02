@@ -99,6 +99,34 @@ export default function CustomersView() {
     }
   }
 
+  async function collectDue(c: Customer) {
+    const input = window.prompt(
+      `Collect a payment toward ${c.name}'s outstanding ${fmtMoney(c.totalDue ?? 0)}:`,
+      ''
+    )
+    if (input === null) return
+    const amount = Number(input.replace(/[^\d.]/g, ''))
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('Enter a valid amount greater than 0')
+      return
+    }
+    setSettlingId(c.id)
+    try {
+      const res = await api.post<{ collected: number; remainingDue: number }>(
+        `/api/customers/${c.id}/collect`,
+        { amount }
+      )
+      toast.success(`Collected ${fmtMoney(res.collected)} for ${c.name}`, {
+        description: res.remainingDue > 0.001 ? `Remaining due ${fmtMoney(res.remainingDue)}` : 'All dues cleared',
+      })
+      refetch()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to collect payment')
+    } finally {
+      setSettlingId(null)
+    }
+  }
+
   function openCreate() {
     setEditing(null)
     setDialogOpen(true)
@@ -258,6 +286,14 @@ export default function CustomersView() {
                         onClick={() => void settleAll(c)}
                       >
                         <HandCoins className="size-3.5" /> Settle dues ({fmtMoney(c.totalDue ?? 0)})
+                      </DropdownMenuItem>
+                    )}
+                    {(c.totalDue ?? 0) > 0 && (
+                      <DropdownMenuItem
+                        disabled={settlingId === c.id}
+                        onClick={() => void collectDue(c)}
+                      >
+                        <HandCoins className="size-3.5" /> Collect due…
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />

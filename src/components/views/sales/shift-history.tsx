@@ -32,7 +32,7 @@ import { EmptyState, ErrorState } from '@/components/shared/page-bits'
 import { useApi } from '@/hooks/use-api'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtTime } from '@/lib/format'
-import type { Shift, ShiftSnapshot } from '@/lib/types'
+import type { Shift, ShiftCurrent, ShiftSnapshot } from '@/lib/types'
 
 interface ShiftsResponse {
   shifts: Shift[]
@@ -55,7 +55,7 @@ function fmtDuration(ms: number): string {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
 }
 
-const TOTAL_KEYS = [
+const REQUIRED_TOTAL_KEYS = [
   'transactions',
   'grossSales',
   'refunds',
@@ -65,7 +65,10 @@ const TOTAL_KEYS = [
   'mobileSales',
   'expectedDrawer',
 ] as const
-type TotalKey = (typeof TOTAL_KEYS)[number]
+type RequiredTotalKey = (typeof REQUIRED_TOTAL_KEYS)[number]
+// Added when the drawer formula started netting cash expenses; legacy
+// snapshots predate them, so they are validated only when present.
+const OPTIONAL_TOTAL_KEYS = ['cashRefunds', 'cashExpenses'] as const
 
 /** Defensive Shift.totalsJson → ShiftSnapshot. Any malformed/legacy value → null. */
 function parseSnapshot(raw: string | null | undefined): ShiftSnapshot | null {
@@ -84,11 +87,13 @@ function parseSnapshot(raw: string | null | undefined): ShiftSnapshot | null {
   > | null
   if (!t) return null
   const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-  for (const k of TOTAL_KEYS) if (!num(t[k])) return null
+  for (const k of REQUIRED_TOTAL_KEYS) if (!num(t[k])) return null
   if (!num(o.expensesPaid) || !num(o.variance) || typeof o.closedAt !== 'string') return null
-  const totals = {} as Record<TotalKey, number>
-  for (const k of TOTAL_KEYS) totals[k] = t[k] as number
-  return { totals, expensesPaid: o.expensesPaid, variance: o.variance, closedAt: o.closedAt }
+  const totals = {} as Record<RequiredTotalKey, number>
+  for (const k of REQUIRED_TOTAL_KEYS) totals[k] = t[k] as number
+  const full: ShiftCurrent['totals'] = { ...totals }
+  for (const k of OPTIONAL_TOTAL_KEYS) if (num(t[k])) full[k] = t[k] as number
+  return { totals: full, expensesPaid: o.expensesPaid, variance: o.variance, closedAt: o.closedAt }
 }
 
 export function ShiftHistoryDialog({
@@ -470,9 +475,12 @@ function SnapshotSummary({
   openingFloat: number
   meta?: React.ReactNode
 }) {
-  // Cash refunds are already netted inside expectedDrawer — derive them so the
-  // drawer block visibly adds up (opening + cash sales − cash refunds).
-  const cashRefunds = Math.max(0, r2(openingFloat + totals.cashSales - totals.expectedDrawer))
+  // New snapshots carry cashRefunds directly. Older persisted snapshots predate
+  // that field and netted expenses out of expectedDrawer differently, so fall
+  // back to deriving refunds from the pre-expense formula for them.
+  const cashRefunds =
+    totals.cashRefunds ??
+    Math.max(0, r2(openingFloat + totals.cashSales - totals.expectedDrawer))
 
   return (
     <div className="space-y-3">
