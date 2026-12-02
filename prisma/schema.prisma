@@ -29,6 +29,7 @@ model Supplier {
   notes     String?
   products  Product[]
   purchaseOrders PurchaseOrder[]
+  payments  SupplierPayment[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -155,6 +156,7 @@ model PurchaseOrder {
   /// Expected delivery date (YYYY-MM-DD as UTC day start) — required on save.
   expectedAt DateTime?
   items      PurchaseOrderItem[]
+  payments   SupplierPayment[]
   receivedAt DateTime?
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
@@ -245,4 +247,21 @@ model Shift {
   totalsJson   String? // close-time snapshot {totals, expensesPaid, variance} for history/reprint
   note         String?
   openedBy     String? // cashier name (free text, no auth yet)
+}
+
+// ─────────────── Supplier payments (ledger) ───────────────
+
+model SupplierPayment {
+  id         String         @id @default(cuid())
+  supplierId String
+  supplier   Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  poId       String?
+  po         PurchaseOrder? @relation(fields: [poId], references: [id], onDelete: SetNull)
+  amount     Float
+  paidAt     DateTime       @default(now())
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  @@index([supplierId])
+  @@index([paidAt])
 }

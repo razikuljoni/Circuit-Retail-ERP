@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     const supplier = await db.supplier.findUnique({ where: { id } })
     if (!supplier) return bad('Supplier not found', 404)
 
-    const [products, orders] = await Promise.all([
+    const [products, orders, payments] = await Promise.all([
       db.product.findMany({
         where: { supplierId: id },
         select: {
@@ -35,6 +35,11 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
         include: { items: { select: { qty: true, receivedQty: true, unitCost: true } } },
         orderBy: { createdAt: 'desc' },
         take: 200,
+      }),
+      db.supplierPayment.findMany({
+        where: { supplierId: id },
+        orderBy: { paidAt: 'desc' },
+        include: { po: { select: { poNo: true } } },
       }),
     ])
 
@@ -80,9 +85,31 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
         orders.find((o) => o.status === 'RECEIVED' && o.receivedAt)?.receivedAt?.toISOString() ?? null,
     }
 
+    // Balance ledger: what we've purchased from this supplier vs what we've paid.
+    // openingBalance is 0 because this is a full-history statement.
+    const purchases = orders
+      .filter((o) => o.status !== 'CANCELLED')
+      .reduce((s, o) => s + poValue(o), 0)
+    const paidTotal = payments.reduce((s, p) => s + p.amount, 0)
+    const ledger = {
+      openingBalance: 0,
+      purchases: Math.round(purchases * 100) / 100,
+      payments: Math.round(paidTotal * 100) / 100,
+      closingBalance: Math.round((purchases - paidTotal) * 100) / 100,
+    }
+
     const statement = {
       supplier: { ...supplier, _count: { products: portfolio.count } },
       generatedAt: new Date().toISOString(),
+      ledger,
+      payments: payments.map((p) => ({
+        id: p.id,
+        amount: p.amount,
+        paidAt: p.paidAt.toISOString(),
+        note: p.note,
+        poNo: p.po?.poNo ?? null,
+        createdAt: p.createdAt.toISOString(),
+      })),
       portfolio: {
         ...portfolio,
         stockCostValue: Math.round(portfolio.stockCostValue * 100) / 100,

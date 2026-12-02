@@ -423,6 +423,21 @@ export interface SupplierStatementOrder {
 export interface SupplierStatement {
   supplier: Supplier
   generatedAt: string
+  /** Balance ledger: what we've bought vs paid this supplier (full history). */
+  ledger: {
+    openingBalance: number
+    purchases: number
+    payments: number
+    closingBalance: number
+  }
+  payments: {
+    id: string
+    amount: number
+    paidAt: string
+    note?: string | null
+    poNo?: string | null
+    createdAt: string
+  }[]
   portfolio: {
     count: number
     archivedCount: number
