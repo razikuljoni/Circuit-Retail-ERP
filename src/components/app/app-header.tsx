@@ -85,6 +85,8 @@ function ThemeToggle() {
 export function AppHeader() {
   const setView = useUiStore((s) => s.setView)
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
+  const lang = useUiStore((s) => s.lang)
+  const setLang = useUiStore((s) => s.setLang)
 
   return (
     <header className="no-print sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -150,6 +152,16 @@ export function AppHeader() {
             <span className="hidden md:inline">New Sale</span>
           </Button>
 
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10"
+            aria-label={lang === 'en' ? 'Switch to Bangla' : 'Switch to English'}
+            title={lang === 'en' ? 'Switch to Bangla (বাংলা)' : 'Switch to English'}
+            onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
+          >
+            <span className="text-xs font-semibold">{lang === 'en' ? 'EN' : 'বাং'}</span>
+          </Button>
           <RoleControl />
           <ThemeToggle />
           <NotificationBell />

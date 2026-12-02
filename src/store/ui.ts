@@ -2,6 +2,7 @@
 // Owns: active view (SPA shell), mobile sidebar drawer, cached store settings.
 import { create } from 'zustand'
 import { getSession, type RoleSession } from '@/lib/auth-client'
+import type { Lang } from '@/lib/i18n'
 import { setCurrencySymbol } from '@/lib/format'
 import type { StoreSettings } from '@/lib/types'
 
@@ -77,6 +78,10 @@ interface UiState {
   role: RoleSession['role'] | null
   setRole: (role: RoleSession['role'] | null) => void
 
+  /** UI language (en | bn) — persisted; receipts honour it. */
+  lang: Lang
+  setLang: (lang: Lang) => void
+
   /** Cached store profile; hydrated once from GET /api/settings. */
   settings: StoreSettings
   settingsLoaded: boolean
@@ -96,6 +101,16 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   role: typeof window !== 'undefined' ? (getSession()?.role ?? null) : null,
   setRole: (role) => set({ role }),
+
+  lang: typeof window !== 'undefined' ? ((window.localStorage.getItem('circuit.lang') as Lang) || 'en') : 'en',
+  setLang: (lang) => {
+    try {
+      window.localStorage.setItem('circuit.lang', lang)
+    } catch {
+      /* ignore */
+    }
+    set({ lang })
+  },
 
   settings: DEFAULT_SETTINGS,
   settingsLoaded: false,

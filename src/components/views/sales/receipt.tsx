@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog'
 import { useUiStore } from '@/store/ui'
 import { fmtDateTime, fmtMoney, fmtQty } from '@/lib/format'
+import { t, type Lang } from '@/lib/i18n'
 import type { Sale } from '@/lib/types'
 
 const subscribeNoop = () => () => {}
@@ -82,6 +83,8 @@ function LineThumb({ src }: { src: string }) {
 /** The paper itself — reused for the on-screen preview and the print clone. */
 export function ReceiptPaper({ sale }: { sale: Sale }) {
   const settings = useUiStore((s) => s.settings)
+  const lang = useUiStore((s) => s.lang)
+  const L = (key: string) => t(lang, key)
   const customer = sale.customer
   const refunded = sale.status === 'REFUNDED'
 
@@ -150,39 +153,41 @@ export function ReceiptPaper({ sale }: { sale: Sale }) {
       {/* Totals */}
       <div className="space-y-0.5">
         <div className="flex justify-between">
-          <span>Subtotal</span>
+          <span>{L('subtotal')}</span>
           <span>{fmtMoney(sale.subtotal)}</span>
         </div>
         {sale.discount > 0 && (
           <div className="flex justify-between">
-            <span>Discount</span>
+            <span>{L('discount')}</span>
             <span>-{fmtMoney(sale.discount)}</span>
           </div>
         )}
         {sale.tax > 0 && (
           <div className="flex justify-between">
-            <span>Tax</span>
+            <span>{L('tax')}</span>
             <span>{fmtMoney(sale.tax)}</span>
           </div>
         )}
         <div className="flex justify-between border-t border-black/60 pt-1 text-sm font-bold">
-          <span>TOTAL</span>
+          <span>{lang === 'bn' ? L('total') : 'TOTAL'}</span>
           <span>{fmtMoney(sale.total)}</span>
         </div>
         <div className="flex justify-between">
-          <span>Paid ({sale.paymentMethod.toLowerCase()})</span>
+          <span>
+            {L('paid')} ({lang === 'bn' ? L(sale.paymentMethod.toLowerCase()) : sale.paymentMethod.toLowerCase()})
+          </span>
           <span>{fmtMoney(sale.paid)}</span>
         </div>
         {(() => {
           const due = Math.max(0, sale.total - sale.paid)
           return due > 0 ? (
             <div className="flex justify-between font-bold">
-              <span>DUE (CREDIT)</span>
+              <span>{lang === 'bn' ? L('due') : 'DUE (CREDIT)'}</span>
               <span>{fmtMoney(due)}</span>
             </div>
           ) : (
             <div className="flex justify-between">
-              <span>Change</span>
+              <span>{L('change')}</span>
               <span>{fmtMoney(sale.change)}</span>
             </div>
           )
@@ -190,7 +195,9 @@ export function ReceiptPaper({ sale }: { sale: Sale }) {
       </div>
 
       {sale.note ? (
-        <p className="mt-2 border-t border-dashed border-black/60 pt-2 opacity-80">Note: {sale.note}</p>
+        <p className="mt-2 border-t border-dashed border-black/60 pt-2 opacity-80">
+            {L('note')}: {sale.note}
+          </p>
       ) : null}
 
       <div className="my-2 border-t border-dashed border-black/60" />
@@ -202,7 +209,9 @@ export function ReceiptPaper({ sale }: { sale: Sale }) {
         <p className="mt-3 text-center text-[10px] opacity-80">{settings.receiptFooter}</p>
       )}
       {refunded && <p className="mt-1 text-center text-[10px] font-bold">*** REFUNDED — DO NOT HONOUR ***</p>}
-      <p className="mt-2 text-center text-[10px] opacity-60">Powered by Circuit Retail ERP</p>
+      <p className="mt-2 text-center text-[10px] opacity-60">
+        {L('poweredBy')} Circuit Retail ERP
+      </p>
     </div>
   )
 }
