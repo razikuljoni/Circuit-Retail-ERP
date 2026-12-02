@@ -34,6 +34,8 @@ interface LowStockItem {
   stock: number
   reorderLevel: number
   price: number
+  suggestedOrderQty?: number
+  reason?: string
 }
 interface OutOfStockItem {
   id: string
@@ -305,9 +307,9 @@ export function NotificationBell() {
                   key={p.id}
                   label={p.name}
                   sub={p.sku}
-                  trailing={`${p.stock} left · reorder at ${p.reorderLevel}`}
+                  trailing={`${p.stock} left · order ${p.suggestedOrderQty ?? '?'}`}
                   trailingCls={TONE_TEXT.amber}
-                  ariaLabel={`Low stock: ${p.name}, ${p.stock} left, reorder at ${p.reorderLevel} — open Inventory`}
+                  ariaLabel={`Low stock: ${p.name}, ${p.stock} left (reorder at ${p.reorderLevel}), suggested order ${p.suggestedOrderQty ?? '?'}${p.reason ? ` — ${p.reason}` : ''} — open Inventory`}
                   onClick={() => go('inventory')}
                 />
               ))}

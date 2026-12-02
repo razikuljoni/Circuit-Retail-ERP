@@ -39,10 +39,22 @@ export async function GET(req: NextRequest) {
     const method = sp.get('method')
     const status = sp.get('status')
     const search = sp.get('search')?.trim() ?? ''
+    const shiftId = sp.get('shiftId')?.trim() ?? ''
     const limit = Math.min(500, Math.max(1, Math.floor(numParam(sp.get('limit'), 50))))
     const offset = Math.max(0, Math.floor(numParam(sp.get('offset'), 0)))
 
     const where: Prisma.SaleWhereInput = {}
+
+    // Shift filter: a sale belongs to a shift by its creation window
+    // [openedAt, closedAt) — sales carry no shiftId FK.
+    if (shiftId) {
+      const shift = await db.shift.findUnique({
+        where: { id: shiftId },
+        select: { openedAt: true, closedAt: true },
+      })
+      if (!shift) return bad('Shift not found', 404)
+      where.createdAt = { gte: shift.openedAt, lt: shift.closedAt ?? new Date() }
+    }
     if (isDayKey(from) || isDayKey(to)) {
       const createdAt: Prisma.DateTimeFilter = {}
       if (isDayKey(from)) createdAt.gte = dayKeyToUTCStart(from)

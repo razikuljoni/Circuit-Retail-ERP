@@ -45,7 +45,7 @@ import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/shared
 import { api, qs } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { addDaysUTC, currencySymbol, dhakaDateKey, fmtDateTime, fmtMoney, fmtNum } from '@/lib/format'
-import type { PaymentMethod, Sale, SaleStatus } from '@/lib/types'
+import type { PaymentMethod, Sale, SaleStatus, Shift } from '@/lib/types'
 import { useApi } from '@/hooks/use-api'
 import { ReceiptDialog } from '@/components/views/sales/receipt'
 import { SaleDetailDialog } from '@/components/views/sales/sale-detail'
@@ -90,6 +90,7 @@ export default function SalesView() {
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [searchText, setSearchText] = useState('')
   const [search, setSearch] = useState('')
+  const [shiftId, setShiftId] = useState('')
   const [offset, setOffset] = useState(0)
 
   const [selected, setSelected] = useState<Sale | null>(null)
@@ -109,7 +110,7 @@ export default function SalesView() {
   // Any filter change resets pagination.
   useEffect(() => {
     setOffset(0)
-  }, [from, to, method, status, search])
+  }, [from, to, method, status, search, shiftId])
 
   const url = `/api/sales${qs({
     from,
@@ -117,11 +118,14 @@ export default function SalesView() {
     method: method === 'ALL' ? undefined : method,
     status: status === 'ALL' ? undefined : status,
     search: search || undefined,
+    shiftId: shiftId || undefined,
     limit: PAGE_SIZE,
     offset,
   })}`
 
   const { data, loading, error, refetch, setData } = useApi<SalesResponse>(url)
+  const { data: shiftRes } = useApi<{ shifts: Shift[] }>('/api/shifts?limit=50')
+  const shifts = shiftRes?.shifts ?? []
 
   const sales = data?.sales ?? []
   const summary = data?.summary
@@ -341,6 +345,21 @@ export default function SalesView() {
               <SelectItem value="ALL">All statuses</SelectItem>
               <SelectItem value="COMPLETED">Completed</SelectItem>
               <SelectItem value="REFUNDED">Refunded</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={shiftId} onValueChange={setShiftId}>
+            <SelectTrigger className="h-9 w-44 text-xs" aria-label="Shift filter">
+              <SelectValue placeholder="All shifts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All shifts</SelectItem>
+              {(shifts ?? []).map((sh) => (
+                <SelectItem key={sh.id} value={sh.id}>
+                  {sh.openedBy ? `${sh.openedBy} · ` : ''}
+                  {fmtDateTime(sh.openedAt)}
+                  {sh.closedAt ? '' : ' (open)'}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <div className="relative min-w-40 flex-1">
