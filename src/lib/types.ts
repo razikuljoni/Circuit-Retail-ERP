@@ -91,6 +91,8 @@ export interface SaleItem {
   total: number
   costPrice: number
   imageUrl?: string | null // product image snapshot at sale time (receipt thumbnails)
+  /** Units of this line already refunded (partial-refund progress). */
+  refundedQty?: number
 }
 
 export interface Sale {
@@ -110,6 +112,10 @@ export interface Sale {
   paymentMethod: PaymentMethod
   status: SaleStatus
   note?: string | null
+  /** Refund audit trail (who/when/why) — set on first refund. */
+  refundedAt?: string | null
+  refundReason?: string | null
+  refundedBy?: string | null
   createdAt: string
   /** Outstanding credit (total − paid, when positive) — added by API responses */
   due?: number

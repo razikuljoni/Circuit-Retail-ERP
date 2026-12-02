@@ -109,6 +109,10 @@ model Sale {
   paymentMethod String     @default("CASH") // CASH | CARD | MOBILE
   status        String     @default("COMPLETED") // COMPLETED | REFUNDED
   note          String?
+  /// Refund audit trail (who/when/why) — set on first refund of the sale.
+  refundedAt     DateTime?
+  refundReason   String?
+  refundedBy     String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
@@ -132,6 +136,8 @@ model SaleItem {
   total     Float   // net line total incl. discount & tax
   costPrice Float   @default(0) // snapshot
   imageUrl  String? // product image snapshot at sale time (receipt thumbnails)
+  /// Units of this line already refunded (partial-refund progress).
+  refundedQty Float  @default(0)
 
   @@index([productId])
   @@index([saleId])
