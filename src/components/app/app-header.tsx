@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { useUiStore } from '@/store/ui'
 import { openCommandPalette } from '@/components/app/command-palette'
 import { NotificationBell } from '@/components/app/notification-bell'
+import { RoleControl } from '@/components/app/role-control'
 import { fmtDate, fmtTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -149,6 +150,7 @@ export function AppHeader() {
             <span className="hidden md:inline">New Sale</span>
           </Button>
 
+          <RoleControl />
           <ThemeToggle />
           <NotificationBell />
         </div>

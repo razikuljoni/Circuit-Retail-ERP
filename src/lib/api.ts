@@ -8,10 +8,21 @@ export class ApiError extends Error {
   }
 }
 
+function roleTokenHeader(): Record<string, string> {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem('circuit.role') : null
+    if (!raw) return {}
+    const token = (JSON.parse(raw) as { token?: string }).token
+    return token ? { 'x-role-token': token } : {}
+  } catch {
+    return {}
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...roleTokenHeader(), ...(init?.headers || {}) },
     cache: 'no-store',
   })
   let body: unknown = null
