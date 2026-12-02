@@ -4,6 +4,7 @@
 // The interactive form lives inside DialogContent, so Radix unmounts it on
 // close and every open starts from a fresh "paid" state (no reset effects).
 import { useMemo, useState } from 'react'
+import { round2 } from '@/lib/money'
 import { toast } from 'sonner'
 import { BadgeCheck, HandCoins, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -23,10 +24,6 @@ import { fmtMoney } from '@/lib/format'
 import type { Customer, Sale } from '@/lib/types'
 import { useMutation } from '@/hooks/use-api'
 import { cartTotals, usePosStore } from '@/store/pos'
-
-function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100
-}
 
 export function CheckoutDialog({
   open,
