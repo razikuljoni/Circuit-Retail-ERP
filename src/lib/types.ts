@@ -267,6 +267,8 @@ export interface PurchaseOrder {
   supplier?: Supplier | null
   status: PurchaseOrderStatus
   note?: string | null
+  /** Expected delivery date (ISO). Required when saving a draft/order. */
+  expectedAt?: string | null
   items: PurchaseOrderItem[]
   receivedAt?: string | null
   createdAt: string
@@ -481,10 +483,14 @@ export interface ShiftCurrent {
     cashSales: number
     cardSales: number
     mobileSales: number
-    /** openingFloat + cashSales − cash refunds — the drawer expectation right now. */
+    /** Cash refunds paid out during the shift window (absent on legacy snapshots). */
+    cashRefunds?: number
+    /** Cash expenses paid out during the shift window (absent on legacy snapshots). */
+    cashExpenses?: number
+    /** openingFloat + cashSales − cash refunds − cash expenses — one drawer formula everywhere. */
     expectedDrawer: number
   }
-  expensesPaid: number // cash expenses recorded during the shift window
+  expensesPaid: number // cash expenses recorded during the shift window (= totals.cashExpenses)
 }
 
 /** POST /api/shifts/[id]/close response — summary + variance for the close report. */

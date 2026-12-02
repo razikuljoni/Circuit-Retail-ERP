@@ -118,3 +118,17 @@ export function dayKeyToUTCEnd(key: string): Date {
   const start = dayKeyToUTCStart(key)
   return new Date(start.getTime() + 86400000)
 }
+
+/**
+ * Normalize a Bangladeshi phone number to the canonical `+880 1XXXXXXXXX`
+ * form so the DB and UI show one format. Accepts local (`01...`), national
+ * (`8801...`) or already-canonical input; unknown formats pass through trimmed.
+ */
+export function normalizePhone(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const d = raw.replace(/\D/g, "")
+  if (/^01\d{9}$/.test(d)) return `+880 ${d.slice(1)}` // 01XXXXXXXXX
+  if (/^8801\d{9}$/.test(d)) return `+880 ${d.slice(3)}` // 880 + 1XXXXXXXXX
+  if (/^1\d{9}$/.test(d)) return `+880 ${d}` // 1XXXXXXXXX
+  return raw.trim()
+}

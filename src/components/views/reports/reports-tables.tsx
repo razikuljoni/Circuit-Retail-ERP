@@ -51,25 +51,30 @@ const PRODUCT_SORTS: { key: ProductSortKey; label: string }[] = [
   { key: 'margin', label: 'Margin' },
 ]
 
+// Tinted badge + dark text so every range clears WCAG AA on light and dark.
+// The middle band used to render unstyled (too light against the table).
 function marginBadgeClass(margin: number): string {
-  if (margin < 10) return 'border-red-300 text-red-600 dark:border-red-900 dark:text-red-400'
-  if (margin >= 30) return 'border-emerald-300 text-emerald-700 dark:border-emerald-900 dark:text-emerald-400'
-  return ''
+  if (margin < 10)
+    return 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400'
+  if (margin >= 30)
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400'
+  return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-400'
 }
 
 export function ProductsTab({ data, from, to }: { data: ProductPerformance[]; from: string; to: string }) {
   const [sort, setSort] = useState<ProductSortKey>('revenue')
 
+  const rows = Array.isArray(data) ? data : []
   const sorted = useMemo(
-    () => [...data].sort((a, b) => b[sort] - a[sort]),
-    [data, sort]
+    () => [...rows].sort((a, b) => (b[sort] ?? 0) - (a[sort] ?? 0)),
+    [rows, sort]
   )
 
   const exportCsv = () => {
     const count = downloadCsv(
       `product-performance_${from}_${to}.csv`,
       ['Rank', 'Product', 'SKU', 'Qty Sold', 'Revenue', 'Profit', 'Margin %'],
-      sorted.map((p, i) => [i + 1, p.name, p.sku, p.qty, p.revenue, p.profit, p.margin.toFixed(1)])
+      sorted.map((p, i) => [i + 1, p.name, p.sku, p.qty, p.revenue, p.profit, (p.margin ?? 0).toFixed(1)])
     )
     toast.success(`Exported ${count} products to CSV`)
   }
@@ -79,10 +84,10 @@ export function ProductsTab({ data, from, to }: { data: ProductPerformance[]; fr
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           Product performance
-          <Badge variant="secondary">{data.length}</Badge>
+          <Badge variant="secondary">{rows.length}</Badge>
         </CardTitle>
         <CardDescription className="text-xs">
-          {fmtNum(data.length)} products sold between {from} and {to}
+          {fmtNum(rows.length)} products sold between {from} and {to}
         </CardDescription>
         <CardAction className="flex items-center gap-2">
           <Select value={sort} onValueChange={(v) => setSort(v as ProductSortKey)}>
@@ -141,8 +146,8 @@ export function ProductsTab({ data, from, to }: { data: ProductPerformance[]; fr
                     {fmtMoney(p.profit)}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Badge variant="outline" className={`tabular-nums ${marginBadgeClass(p.margin)}`}>
-                      {p.margin.toFixed(1)}%
+                    <Badge variant="outline" className={`tabular-nums ${marginBadgeClass(p.margin ?? 0)}`}>
+                      {(p.margin ?? 0).toFixed(1)}%
                     </Badge>
                   </TableCell>
                 </TableRow>
@@ -172,6 +177,8 @@ function moneyClass(v: number): string {
 }
 
 export function DailyTab({ data, from, to }: { data: DailySalesRow[]; from: string; to: string }) {
+  const rows = Array.isArray(data) ? data : []
+
   const totals = useMemo(() => {
     const t = {
       transactions: 0,
@@ -183,24 +190,24 @@ export function DailyTab({ data, from, to }: { data: DailySalesRow[]; from: stri
       expenses: 0,
       net: 0,
     }
-    for (const r of data) {
-      t.transactions += r.transactions
-      t.gross += r.gross
-      t.discounts += r.discounts
-      t.refunds += r.refunds
-      t.cogs += r.cogs
-      t.profit += r.profit
-      t.expenses += r.expenses
-      t.net += r.net
+    for (const r of rows) {
+      t.transactions += r.transactions ?? 0
+      t.gross += r.gross ?? 0
+      t.discounts += r.discounts ?? 0
+      t.refunds += r.refunds ?? 0
+      t.cogs += r.cogs ?? 0
+      t.profit += r.profit ?? 0
+      t.expenses += r.expenses ?? 0
+      t.net += r.net ?? 0
     }
     return t
-  }, [data])
+  }, [rows])
 
   const exportCsv = () => {
     const count = downloadCsv(
       `daily-sales_${from}_${to}.csv`,
       ['Date', 'Transactions', 'Gross', 'Discounts', 'Refunds', 'COGS', 'Profit', 'Expenses', 'Net'],
-      data.map((r) => [r.date, r.transactions, r.gross, r.discounts, r.refunds, r.cogs, r.profit, r.expenses, r.net])
+      rows.map((r) => [r.date, r.transactions, r.gross, r.discounts, r.refunds, r.cogs, r.profit, r.expenses, r.net])
     )
     toast.success(`Exported ${count} daily rows to CSV`)
   }
@@ -210,20 +217,20 @@ export function DailyTab({ data, from, to }: { data: DailySalesRow[]; from: stri
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           Daily summary
-          <Badge variant="secondary">{data.length} days</Badge>
+          <Badge variant="secondary">{rows.length} days</Badge>
         </CardTitle>
         <CardDescription className="text-xs">
           Per-day sales, costs and net for {from} → {to}
         </CardDescription>
         <CardAction>
-          <Button size="sm" variant="outline" onClick={exportCsv} disabled={data.length === 0}>
+          <Button size="sm" variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
             <Download className="size-3.5" aria-hidden />
             CSV
           </Button>
         </CardAction>
       </CardHeader>
       <CardContent>
-        {data.length === 0 ? (
+        {rows.length === 0 ? (
           <EmptyState
             icon={CalendarOff}
             title="No data in this range"
@@ -246,7 +253,7 @@ export function DailyTab({ data, from, to }: { data: DailySalesRow[]; from: stri
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map((r) => (
+                {rows.map((r) => (
                   <TableRow key={r.date}>
                     <TableCell className="whitespace-nowrap font-medium">
                       {r.label}

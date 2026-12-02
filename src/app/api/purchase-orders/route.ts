@@ -15,7 +15,12 @@ const itemSchema = z.object({
 })
 
 const postSchema = z.object({
-  supplierId: z.string().trim().optional().nullable(),
+  supplierId: z.string().trim().min(1, 'A supplier is required'),
+  expectedAt: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected date must be YYYY-MM-DD')
+    .min(1, 'An expected date is required'),
   note: z.string().max(1000).optional().nullable(),
   status: z.enum(['DRAFT', 'ORDERED']).optional().default('DRAFT'),
   items: z.array(itemSchema).min(1, 'At least one item is required'),
@@ -68,15 +73,14 @@ export async function POST(req: NextRequest) {
       if (!product) return bad('Product not found for one of the PO items')
     }
 
-    if (body.supplierId) {
-      const supplier = await db.supplier.findUnique({ where: { id: body.supplierId } })
-      if (!supplier) return bad('Supplier not found', 404)
-    }
+    const supplier = await db.supplier.findUnique({ where: { id: body.supplierId } })
+    if (!supplier) return bad('Supplier not found', 404)
 
     const po = await db.purchaseOrder.create({
       data: {
         poNo: await nextPoNo(),
-        supplierId: body.supplierId || null,
+        supplierId: body.supplierId,
+        expectedAt: new Date(`${body.expectedAt}T00:00:00Z`),
         note: body.note ?? null,
         status: body.status,
         items: {

@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/shared/page-bits'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { CoverBadge } from '@/components/views/inventory/cover-badge'
 import { api } from '@/lib/api'
-import { fmtMoney, fmtTime } from '@/lib/format'
+import { fmtMoney, fmtTime, fmtDateTime } from '@/lib/format'
 import type { DashboardData, Expense, Sale } from '@/lib/types'
 
 function ListCardSkeleton({ listHeight }: { listHeight: string }) {
@@ -293,7 +293,7 @@ export function RecentExpensesCard({
                       Uncategorized
                     </Badge>
                   )}
-                  <span className="text-xs text-muted-foreground">{fmtTime(e.spentAt)}</span>
+                  <span className="text-xs text-muted-foreground">{fmtDateTime(e.spentAt)}</span>
                 </span>
               </span>
               <span className="shrink-0 text-sm font-bold tabular-nums text-red-600 dark:text-red-400">

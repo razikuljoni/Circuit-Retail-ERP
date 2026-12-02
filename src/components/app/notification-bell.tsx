@@ -62,10 +62,12 @@ const TONE_TEXT: Record<Tone, string> = {
   amber: 'text-amber-600 dark:text-amber-400',
   emerald: 'text-emerald-600 dark:text-emerald-400',
 }
+// Dark text on the saturated background — white on amber/emerald was 2.1–2.3:1
+// (fails WCAG AA). Dark-on-bright clears 4.5:1 while keeping the hue.
 const TONE_BADGE: Record<Tone, string> = {
-  red: 'bg-red-500 text-white',
-  amber: 'bg-amber-500 text-white',
-  emerald: 'bg-emerald-500 text-white',
+  red: 'bg-red-500 text-red-950',
+  amber: 'bg-amber-500 text-amber-950',
+  emerald: 'bg-emerald-500 text-emerald-950',
 }
 
 /** '2h 15m' / '45m' elapsed label for the open shift (clamped ≥ 0). */

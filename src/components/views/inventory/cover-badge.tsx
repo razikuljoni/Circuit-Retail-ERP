@@ -29,7 +29,7 @@ export function CoverBadge({ product, className }: { product: Product; className
         className
       )}
     >
-      ≈ {fmtNum(cover, cover < 10 ? 1 : 0)}d left
+      {cover > 365 ? '180+d left' : `≈ ${fmtNum(cover, cover < 10 ? 1 : 0)}d left`}
     </span>
   )
 }

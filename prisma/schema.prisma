@@ -70,6 +70,9 @@ model StockMovement {
   reference String?  // invoice no / grn no
   note      String?
   createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([createdAt])
 }
 
 // ─────────────── People ───────────────
@@ -108,6 +111,9 @@ model Sale {
   note          String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+
+  @@index([createdAt])
+  @@index([customerId])
 }
 
 model SaleItem {
@@ -126,6 +132,9 @@ model SaleItem {
   total     Float   // net line total incl. discount & tax
   costPrice Float   @default(0) // snapshot
   imageUrl  String? // product image snapshot at sale time (receipt thumbnails)
+
+  @@index([productId])
+  @@index([saleId])
 }
 
 // ─────────────── Purchasing ───────────────
@@ -137,6 +146,8 @@ model PurchaseOrder {
   supplier   Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   status     String             @default("DRAFT") // DRAFT | ORDERED | RECEIVED | CANCELLED
   note       String?
+  /// Expected delivery date (YYYY-MM-DD as UTC day start) — required on save.
+  expectedAt DateTime?
   items      PurchaseOrderItem[]
   receivedAt DateTime?
   createdAt  DateTime           @default(now())
@@ -198,6 +209,9 @@ model Expense {
   attachment      String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
+
+  @@index([spentAt])
+  @@index([categoryId])
 }
 
 // ─────────────── Settings ───────────────

@@ -63,3 +63,18 @@ backups/
 
 # Skills directory
 /skills/
+
+# Agent / tooling scratch — never commit
+.codegraph/
+agent-ctx/
+tool-results/
+.zscripts/
+.dash.json
+*.png
+!public/**/*.png
+worklog.md
+
+# Downloaded assets & example services — not part of the app
+/download/
+/examples/
+/mini-services/

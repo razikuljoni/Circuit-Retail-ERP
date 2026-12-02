@@ -1,0 +1,16 @@
+#!/bin/sh
+# Pre-commit guard: refuse staged .env / *.db / secrets so they can never be
+# force-added again. Run `git config core.hooksPath .githooks` once to enable.
+set -e
+
+blocked='\.env$|^\.env\.(local|production|development|test)$|\.db$|\.db-wal$|\.db-shm$|TURSO_AUTH_TOKEN|DATABASE_URL=libsql'
+
+bad=$(git diff --cached --name-only --diff-filter=AM | grep -E "$blocked" || true)
+if [ -n "$bad" ]; then
+  echo "✗ Refusing to commit sensitive file(s):" >&2
+  echo "$bad" >&2
+  echo "These belong in .gitignore, not git history." >&2
+  exit 1
+fi
+
+echo "✓ pre-commit: no secrets staged"

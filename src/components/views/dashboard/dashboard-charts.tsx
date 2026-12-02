@@ -234,6 +234,9 @@ export function PaymentMixCard({ data, loading }: { data: DashboardData | null; 
 
 export function DailyTrendCard({ data, loading }: { data: DashboardData | null; loading: boolean }) {
   const daily = data?.daily ?? []
+  // Sparse data: when every value is 0 the auto-scaled Y axis shows a
+  // meaningless "0–4.00" with no readable bars — hide the axis instead.
+  const allZero = daily.every((d) => !d.sales && !d.expenses && !d.profit)
   return (
     <ChartCard
       loading={loading}
@@ -244,7 +247,7 @@ export function DailyTrendCard({ data, loading }: { data: DashboardData | null; 
         <ComposedChart data={daily} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={18} tickMargin={8} />
-          <YAxis tickFormatter={compactTick} tickLine={false} axisLine={false} width={52} />
+          <YAxis hide={allZero} tickFormatter={compactTick} tickLine={false} axisLine={false} width={52} />
           <ChartTooltip
             cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
             content={<ChartTooltipContent formatter={moneyFormatter(TREND_LABELS)} />}

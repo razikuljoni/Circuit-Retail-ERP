@@ -1,4 +1,8 @@
 {
   "buildCommand": "pnpm build",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "env": {
+    "DEMO_MODE": "1",
+    "NEXT_PUBLIC_APP_URL": "https://circuit-retail-erp.vercel.app"
+  }
 }

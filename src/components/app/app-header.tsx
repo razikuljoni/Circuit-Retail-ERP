@@ -28,27 +28,30 @@ function useIsClient() {
   )
 }
 
-// 30s time-bucket subscription: snapshot is stable, ticks re-render on change.
+// 30s time-bucket subscription. getServerSnapshot is null so SSR (and any
+// cached HTML) renders no clock — the client paints it after hydration. This
+// kills the #418 hydration mismatch from a stale cached time string.
 const CLOCK_BUCKET_MS = 30_000
-function useClockBucket() {
+function useClockBucket(): number | null {
   return useSyncExternalStore(
     (onChange) => {
       const id = setInterval(onChange, CLOCK_BUCKET_MS)
       return () => clearInterval(id)
     },
     () => Math.floor(Date.now() / CLOCK_BUCKET_MS),
-    () => Math.floor(Date.now() / CLOCK_BUCKET_MS)
+    () => null
   )
 }
 
-/** Live Dhaka clock — updates every 30s, hydration-safe (no state in effect). */
+/** Live Dhaka clock — client-only, updates every 30s, hydration-safe. */
 function LiveClock() {
   const bucket = useClockBucket()
+  if (bucket === null) return null
   const now = new Date(bucket * CLOCK_BUCKET_MS)
 
   return (
     <div
-      className="hidden items-center gap-2 rounded-md border bg-muted/40 px-3 py-1.5 md:flex"
+      className="hidden items-center gap-2 rounded-md border bg-muted/40 px-3 py-1.5 lg:flex"
       title="Current time — Asia/Dhaka"
     >
       <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -124,7 +127,7 @@ export function AppHeader() {
             aria-label="Search pages and actions (Ctrl+K)"
             className={cn(
               'hidden min-h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground outline-none transition-colors',
-              'hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 md:flex lg:min-w-56'
+              'hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 lg:flex lg:min-w-56'
             )}
           >
             <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -134,17 +137,16 @@ export function AppHeader() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-10 md:hidden"
+            className="size-10 lg:hidden"
             aria-label="Search (Ctrl+K)"
             onClick={openCommandPalette}
           >
             <Search className="size-5" />
           </Button>
 
-          <Button className="h-10 gap-1.5 px-3 sm:px-4" onClick={() => setView('pos')} aria-label="Start a new sale — open POS terminal">
+          <Button className="h-10 gap-1.5 px-2.5 sm:px-4" onClick={() => setView('pos')} aria-label="Start a new sale — open POS terminal">
             <Plus className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">New Sale</span>
-            <span className="sm:hidden">Sale</span>
+            <span className="hidden md:inline">New Sale</span>
           </Button>
 
           <ThemeToggle />

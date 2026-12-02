@@ -21,6 +21,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -282,8 +283,7 @@ export default function SalesView() {
       <Card className="mb-4 shadow-sm">
         <CardContent className="flex flex-wrap items-center gap-2 p-4">
           <div className="flex items-center gap-1.5">
-            <Input
-              type="date"
+            <DateField
               value={from}
               max={to}
               onChange={(e) => setFrom(e.target.value)}
@@ -291,8 +291,7 @@ export default function SalesView() {
               className="h-9 w-[8.5rem] text-xs"
             />
             <span className="text-xs text-muted-foreground">→</span>
-            <Input
-              type="date"
+            <DateField
               value={to}
               min={from}
               onChange={(e) => setTo(e.target.value)}

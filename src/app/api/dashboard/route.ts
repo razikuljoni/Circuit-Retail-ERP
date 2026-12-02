@@ -52,28 +52,55 @@ export async function GET(req: Request) {
     const windowStart = new Date(Math.min(d14Start.getTime(), prevStart.getTime()))
     const windowEnd = new Date(Math.max(tomorrow.getTime(), selEnd.getTime()))
 
-    // ── One fetch for the whole window of sales (with item snapshots) ──
-    const sales = await db.sale.findMany({
-      where: { createdAt: { gte: windowStart, lt: windowEnd } },
-      select: {
-        id: true,
-        createdAt: true,
-        status: true,
-        paymentMethod: true,
-        total: true,
-        discount: true,
-        tax: true,
-        profit: true,
-        costTotal: true,
-        items: { select: { name: true, sku: true, qty: true, total: true, tax: true, costPrice: true } },
-      },
-    })
+    const since7d = new Date(Date.now() - 7 * 86400000)
 
-    // ── Same window of expenses ──
-    const expenses = await db.expense.findMany({
-      where: { spentAt: { gte: windowStart, lt: windowEnd } },
-      select: { amount: true, spentAt: true, paymentMethod: true },
-    })
+    // All independent reads fire in parallel — one round-trip, not a waterfall.
+    const [sales, expenses, recentSales, recentExpenses, activeProducts, velRows] =
+      await Promise.all([
+        // Whole window of sales (with item snapshots)
+        db.sale.findMany({
+          where: { createdAt: { gte: windowStart, lt: windowEnd } },
+          select: {
+            id: true,
+            createdAt: true,
+            status: true,
+            paymentMethod: true,
+            total: true,
+            discount: true,
+            tax: true,
+            profit: true,
+            costTotal: true,
+            items: { select: { name: true, sku: true, qty: true, total: true, tax: true, costPrice: true } },
+          },
+        }),
+        // Same window of expenses
+        db.expense.findMany({
+          where: { spentAt: { gte: windowStart, lt: windowEnd } },
+          select: { amount: true, spentAt: true, paymentMethod: true },
+        }),
+        // Recent lists (global latest)
+        db.sale.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+          include: { customer: true, items: true },
+        }),
+        db.expense.findMany({
+          orderBy: { spentAt: 'desc' },
+          take: 8,
+          include: { category: true },
+        }),
+        // Active products for low-stock + valuation
+        db.product.findMany({
+          where: { isActive: true },
+          include: { category: true },
+        }),
+        // 7-day sales velocity for days-of-cover
+        db.saleItem.groupBy({
+          by: ['productId'],
+          where: { productId: { not: null }, sale: { status: 'COMPLETED', createdAt: { gte: since7d } } },
+          _sum: { qty: true },
+        }),
+      ])
 
     // ── Selected-day + previous-day aggregates (from the window fetch) ──
     let tSales = 0, tTx = 0, tProfit = 0, tDiscounts = 0, tRefunds = 0
@@ -205,32 +232,7 @@ export async function GET(req: Request) {
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 5)
 
-    // ── Recent lists (global latest — kept as-is) ──
-    const [recentSales, recentExpenses] = await Promise.all([
-      db.sale.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-        include: { customer: true, items: true },
-      }),
-      db.expense.findMany({
-        orderBy: { spentAt: 'desc' },
-        take: 8,
-        include: { category: true },
-      }),
-    ])
-
     // ── Low stock + stock valuation (JS aggregation over active products) ──
-    const activeProducts = await db.product.findMany({
-      where: { isActive: true },
-      include: { category: true },
-    })
-
-    const since7d = new Date(Date.now() - 7 * 86400000)
-    const velRows = await db.saleItem.groupBy({
-      by: ['productId'],
-      where: { productId: { not: null }, sale: { status: 'COMPLETED', createdAt: { gte: since7d } } },
-      _sum: { qty: true },
-    })
     const velMap = new Map<string, number>()
     for (const r of velRows) {
       if (r.productId) velMap.set(r.productId, r._sum.qty ?? 0)

@@ -25,8 +25,8 @@ First public release. Built across internal development rounds: foundation and A
 - **Settings** — store profile and data tools: JSON backup export, CSV import/export, demo reseed.
 - **Cashier shifts** — open with float, single-open enforcement, live totals (`GET /api/shifts/current`), close with counted cash and variance, persisted `totalsJson` snapshot for history/reprint.
 - **API layer** — ~40 route handlers under `/api` with zod validation, transactional sale creation with per-day invoice numbering and stock ledger writes, plus `GET /api` (service index) and `GET /api/health` (200 ok / 503 degraded liveness probe).
-- **Ops tooling** — `bun run backup` (verified `VACUUM INTO` snapshot, safe while running), `bun run restore` (integrity check, archives current db, clears WAL sidecars), demo seed script.
-- **Deployment** — multi-stage `Dockerfile` (bun builder → node:22-slim runner) with an entrypoint that syncs the Prisma schema on boot, and `docker-compose.yml` with named volumes (`app-db`, `app-backups`) and an `/api/health` healthcheck.
+- **Ops tooling** — `pnpm run backup` (verified `VACUUM INTO` snapshot, safe while running), `pnpm run restore` (integrity check, archives current db, clears WAL sidecars), demo seed script.
+- **Deployment** — multi-stage `Dockerfile` (node:22-slim builder → node:22-slim runner) with an entrypoint that syncs the Prisma schema on boot, and `docker-compose.yml` with named volumes (`app-db`, `app-backups`) and an `/api/health` healthcheck.
 - **CI/CD** — GitHub Actions `CI` workflow (lint → typecheck → db:push → build → standalone artifact), `Release` workflow publishing the Docker image to ghcr.io on `v*` tags, and weekly npm dependabot updates.
 - **Documentation** — README, deployment guide, architecture guide, operations runbook, contribution guide, security policy, code of conduct.
 
@@ -42,4 +42,4 @@ First public release. Built across internal development rounds: foundation and A
 - Backup snapshots are verified with `PRAGMA integrity_check` before use; restore archives the current database before replacing it.
 - Error boundary, global error page, and 404 page; strict TypeScript compilation gates `next build`.
 
-[1.0.0]: https://github.com/<your-username>/circuit-retail-erp/releases/tag/v1.0.0
+[1.0.0]: https://github.com/razikuljoni/Circuit-Retail-ERP/releases/tag/v1.0.0
